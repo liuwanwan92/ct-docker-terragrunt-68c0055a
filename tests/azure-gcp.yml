@@ -75,19 +75,21 @@ commandTests:
 
   - name: Azure CLI
     command: bash
+    envVars:
+      - key: EXPECTED_AZ_VERSION
+        value: ${AZ_VERSION}
     args:
       - -lc
-      - >-
-        az --version 2>/dev/null |
-        grep -Eq '^azure-cli[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+([[:space:]]+\*)?[[:space:]]*$'
+      - az version --output json | jq -r '."azure-cli"' | grep -Eq "^${EXPECTED_AZ_VERSION}$"
 
   - name: Google Cloud SDK
     command: bash
+    envVars:
+      - key: EXPECTED_GCP_VERSION
+        value: ${GCP_VERSION}
     args:
       - -lc
-      - >-
-        gcloud --version 2>/dev/null |
-        grep -Eq '^Google Cloud SDK[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$'
+      - gcloud --version | grep -Eq "^Google Cloud SDK ${EXPECTED_GCP_VERSION}[[:space:]]*$"
 
   - name: AWS CLI not installed
     command: bash

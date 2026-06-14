@@ -49,7 +49,7 @@ tasks:
       - |
         echo "▶️ Running shellcheck..."
         set +e
-        docker run --rm -i -v "$PWD:/work" -w /work koalaman/shellcheck:stable -x -S style entrypoint.sh
+        docker run --rm -i -v "$PWD:/work" -w /work koalaman/shellcheck:stable -x -S style entrypoint.sh tests/lib/checks-in-container.sh tests/lib/verify-variant.sh
         rc=$?
         set -e
         if [ "$rc" -eq 0 ]; then
