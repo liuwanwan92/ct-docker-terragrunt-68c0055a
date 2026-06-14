@@ -1,0 +1,94 @@
+name: (D) PR Diagnostic Check
+
+on:
+  push:
+    branches-ignore:
+      - master
+      - main
+      - release/**
+      - dependabot/**
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic-check:
+    name: "${{ matrix.flavor }} / ${{ matrix.tool }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [slim, plain, aws, azure, gcp, aws-azure, aws-gcp, azure-gcp, aws-azure-gcp]
+        tool: [tf, ot]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Parse versions from Dockerfile
+        id: versions
+        run: |
+          echo "TF_VERSION=$(sed -nE 's/^ARG TF_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)" >> "$GITHUB_OUTPUT"
+          echo "OT_VERSION=$(sed -nE 's/^ARG OT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)" >> "$GITHUB_OUTPUT"
+          echo "TG_VERSION=$(sed -nE 's/^ARG TG_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)" >> "$GITHUB_OUTPUT"
+          echo "TFLINT_VERSION=$(sed -nE 's/^ARG TFLINT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)" >> "$GITHUB_OUTPUT"
+          echo "HCLEDIT_VERSION=$(sed -nE 's/^ARG HCLEDIT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)" >> "$GITHUB_OUTPUT"
+          echo "SOPS_VERSION=$(sed -nE 's/^ARG SOPS_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)" >> "$GITHUB_OUTPUT"
+          echo "AWS_VERSION=$(sed -nE 's/^aws-cli~=([0-9]+\.[0-9]+)$/\1/p' alpine-packages-aws.txt | head -1)" >> "$GITHUB_OUTPUT"
+          echo "GCP_VERSION=$(sed -nE 's/^ARG GCP_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)" >> "$GITHUB_OUTPUT"
+          echo "AZ_VERSION=$(sed -nE 's/^ARG AZ_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Build diagnostic image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          platforms: linux/amd64
+          tags: diag-local:${{ matrix.flavor }}-${{ matrix.tool }}
+          cache-from: type=gha,scope=diag-${{ matrix.flavor }}
+          cache-to: type=gha,mode=max,scope=diag-${{ matrix.flavor }}
+          build-args: |
+            TARGETARCH=amd64
+            SLIM=${{ matrix.flavor == 'slim' && 'yes' || 'no' }}
+            TF=${{ matrix.tool == 'tf' && 'yes' || 'no' }}
+            OT=${{ matrix.tool == 'ot' && 'yes' || 'no' }}
+            TG=yes
+            AWS=${{ contains(matrix.flavor, 'aws') && 'yes' || 'no' }}
+            AZURE=${{ contains(matrix.flavor, 'azure') && 'yes' || 'no' }}
+            GCP=${{ contains(matrix.flavor, 'gcp') && 'yes' || 'no' }}
+
+      - name: Diagnostic test - ${{ matrix.flavor }}
+        uses: devops-infra/action-container-structure-test@v1
+        with:
+          image: diag-local:${{ matrix.flavor }}-${{ matrix.tool }}
+          config: tests/diag-${{ matrix.flavor }}.yml
+        env:
+          TF_VERSION: ${{ steps.versions.outputs.TF_VERSION }}
+          OT_VERSION: ${{ steps.versions.outputs.OT_VERSION }}
+          TG_VERSION: ${{ steps.versions.outputs.TG_VERSION }}
+          TFLINT_VERSION: ${{ steps.versions.outputs.TFLINT_VERSION }}
+          HCLEDIT_VERSION: ${{ steps.versions.outputs.HCLEDIT_VERSION }}
+          SOPS_VERSION: ${{ steps.versions.outputs.SOPS_VERSION }}
+          AWS_VERSION: ${{ steps.versions.outputs.AWS_VERSION }}
+          GCP_VERSION: ${{ steps.versions.outputs.GCP_VERSION }}
+          AZ_VERSION: ${{ steps.versions.outputs.AZ_VERSION }}
+
+      - name: Regression test - ${{ matrix.flavor }}
+        uses: devops-infra/action-container-structure-test@v1
+        with:
+          image: diag-local:${{ matrix.flavor }}-${{ matrix.tool }}
+          config: tests/reg-${{ matrix.flavor }}.yml
+
+      - name: Tool variant test - ${{ matrix.tool }}
+        uses: devops-infra/action-container-structure-test@v1
+        with:
+          image: diag-local:${{ matrix.flavor }}-${{ matrix.tool }}
+          config: tests/${{ matrix.tool }}.yml
+        env:
+          TF_VERSION: ${{ steps.versions.outputs.TF_VERSION }}
+          OT_VERSION: ${{ steps.versions.outputs.OT_VERSION }}
+          TG_VERSION: ${{ steps.versions.outputs.TG_VERSION }}

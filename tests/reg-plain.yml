@@ -1,0 +1,91 @@
+schemaVersion: 2.0.0
+
+commandTests:
+  - name: Entrypoint runs and reports terragrunt version
+    command: bash
+    args:
+      - -lc
+      - |
+        output="$(entrypoint.sh 2>&1)"
+        echo "$output" | grep -Eq "terragrunt version v[0-9]"
+
+  - name: format-hcl help output
+    command: format-hcl
+    args: [-help]
+    expectedOutput: ["Usage: format-hcl"]
+
+  - name: terragrunt-fmt.sh help output
+    command: terragrunt-fmt.sh
+    args: [--help]
+    expectedOutput: ["Usage: terragrunt-fmt.sh"]
+
+  - name: terragrunt help works
+    command: bash
+    args:
+      - -lc
+      - terragrunt --help 2>&1 | head -5 | grep -qi "terragrunt"
+
+  - name: terraform or tofu help works
+    command: bash
+    args:
+      - -lc
+      - |
+        if command -v terraform >/dev/null 2>&1; then
+          terraform --help 2>&1 | head -5 | grep -qi "terraform"
+        elif command -v tofu >/dev/null 2>&1; then
+          tofu --help 2>&1 | head -5 | grep -qi "opentofu"
+        else
+          echo "Neither terraform nor tofu found" >&2
+          exit 1
+        fi
+
+  - name: Python3 module imports
+    command: python3
+    args: [-c, "import hcl2; import requests; import github; print('ok')"]
+    expectedOutput: ["ok"]
+
+  - name: Go compiler works
+    command: bash
+    args:
+      - -lc
+      - |
+        echo 'package main' > /tmp/_reg_test.go
+        echo 'func main() {}' >> /tmp/_reg_test.go
+        go build -o /dev/null /tmp/_reg_test.go
+        rm -f /tmp/_reg_test.go
+
+  - name: Docker client responds
+    command: docker
+    args: [--version]
+
+  - name: TFLint responds
+    command: tflint
+    args: [--version]
+
+  - name: hcledit responds
+    command: hcledit
+    args: [version]
+
+  - name: sops responds
+    command: sops
+    args: [--version]
+
+  - name: gh CLI responds
+    command: gh
+    args: [--version]
+
+  - name: make responds
+    command: make
+    args: [--version]
+
+  - name: Cloud CLIs correctly absent
+    command: bash
+    args:
+      - -lc
+      - |
+        for bin in aws az gcloud; do
+          if command -v "$bin" >/dev/null 2>&1; then
+            echo "ERROR: $bin should not be present in plain image" >&2
+            exit 1
+          fi
+        done

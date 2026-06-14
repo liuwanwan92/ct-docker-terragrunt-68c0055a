@@ -1,0 +1,15 @@
+schemaVersion: 2.0.0
+
+commandTests:
+  - name: Diagnostic script exists and is executable
+    command: test
+    args: [-x, /usr/bin/diagnostic.sh]
+
+  - name: Full diagnostic check
+    command: diagnostic.sh
+
+fileExistenceTests:
+  - name: diagnostic.sh
+    path: /usr/bin/diagnostic.sh
+    shouldExist: true
+    permissions: -rwxr-xr-x

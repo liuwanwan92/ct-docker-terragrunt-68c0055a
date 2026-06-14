@@ -1,0 +1,57 @@
+schemaVersion: 2.0.0
+
+commandTests:
+  - name: Entrypoint runs and reports terragrunt version
+    command: bash
+    args:
+      - -lc
+      - |
+        output="$(entrypoint.sh 2>&1)"
+        echo "$output" | grep -Eq "terragrunt version v[0-9]"
+
+  - name: format-hcl help output
+    command: format-hcl
+    args: [-help]
+    expectedOutput: ["Usage: format-hcl"]
+
+  - name: terragrunt-fmt.sh help output
+    command: terragrunt-fmt.sh
+    args: [--help]
+    expectedOutput: ["Usage: terragrunt-fmt.sh"]
+
+  - name: terragrunt help works
+    command: bash
+    args:
+      - -lc
+      - terragrunt --help 2>&1 | head -5 | grep -qi "terragrunt"
+
+  - name: terraform or tofu help works
+    command: bash
+    args:
+      - -lc
+      - |
+        if command -v terraform >/dev/null 2>&1; then
+          terraform --help 2>&1 | head -5 | grep -qi "terraform"
+        elif command -v tofu >/dev/null 2>&1; then
+          tofu --help 2>&1 | head -5 | grep -qi "opentofu"
+        else
+          echo "Neither terraform nor tofu found" >&2
+          exit 1
+        fi
+
+  - name: vim works (slim-specific)
+    command: vim
+    args: [--version]
+    expectedOutput: ["VIM - Vi IMproved"]
+
+  - name: Non-slim tools correctly absent
+    command: bash
+    args:
+      - -lc
+      - |
+        for bin in python3 go docker tflint hcledit sops gh make; do
+          if command -v "$bin" >/dev/null 2>&1; then
+            echo "ERROR: $bin should not be present in slim image" >&2
+            exit 1
+          fi
+        done

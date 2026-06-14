@@ -191,13 +191,14 @@ RUN if [ "${AZURE}" = "yes" ]; then \
     test "$(az version --output json | jq -r '."azure-cli"')" = "${AZ_VERSION}"; \
   fi
 
-COPY fmt/format-hcl fmt/fmt.sh fmt/terragrunt-fmt.sh entrypoint.sh /usr/bin/
+COPY fmt/format-hcl fmt/fmt.sh fmt/terragrunt-fmt.sh entrypoint.sh scripts/diagnostic.sh /usr/bin/
 SHELL ["/bin/ash", "-euxo", "pipefail", "-c"]
 RUN chmod +x \
     /usr/bin/format-hcl \
     /usr/bin/fmt.sh \
     /usr/bin/terragrunt-fmt.sh \
-    /usr/bin/entrypoint.sh; \
+    /usr/bin/entrypoint.sh \
+    /usr/bin/diagnostic.sh; \
   terraform version >/dev/null 2>&1 || true; \
   tofu --version >/dev/null 2>&1 || true; \
   terragrunt --version >/dev/null 2>&1; \

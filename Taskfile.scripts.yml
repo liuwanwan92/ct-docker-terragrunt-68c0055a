@@ -49,7 +49,7 @@ tasks:
       - |
         echo "▶️ Running shellcheck..."
         set +e
-        docker run --rm -i -v "$PWD:/work" -w /work koalaman/shellcheck:stable -x -S style entrypoint.sh
+        docker run --rm -i -v "$PWD:/work" -w /work koalaman/shellcheck:stable -x -S style entrypoint.sh scripts/diagnostic.sh
         rc=$?
         set -e
         if [ "$rc" -eq 0 ]; then
@@ -74,6 +74,52 @@ tasks:
           echo "❌ yamllint failed"
           exit $rc
         fi
+
+  test:diagnostic:
+    desc: "Run diagnostic tests locally (usage: FLAVOR=plain TOOL=tf task test:diagnostic)"
+    cmds:
+      - |
+        set -eu
+        flavor="${FLAVOR:-plain}"
+        tool="${TOOL:-tf}"
+        image="diag-local:${flavor}-${tool}"
+
+        build_args=""
+        case "$flavor" in
+          slim)           build_args="--build-arg SLIM=yes" ;;
+          plain)          ;;
+          aws)            build_args="--build-arg AWS=yes" ;;
+          azure)          build_args="--build-arg AZURE=yes" ;;
+          gcp)            build_args="--build-arg GCP=yes" ;;
+          aws-azure)      build_args="--build-arg AWS=yes --build-arg AZURE=yes" ;;
+          aws-gcp)        build_args="--build-arg AWS=yes --build-arg GCP=yes" ;;
+          azure-gcp)      build_args="--build-arg AZURE=yes --build-arg GCP=yes" ;;
+          aws-azure-gcp)  build_args="--build-arg AWS=yes --build-arg AZURE=yes --build-arg GCP=yes" ;;
+          *)
+            echo "❌ Unknown flavor: $flavor"
+            exit 1
+            ;;
+        esac
+
+        if [ "$tool" = "tf" ]; then
+          build_args="${build_args} --build-arg TF=yes --build-arg OT=no"
+        elif [ "$tool" = "ot" ]; then
+          build_args="${build_args} --build-arg TF=no --build-arg OT=yes"
+        else
+          echo "❌ Unknown tool: $tool (use tf or ot)"
+          exit 1
+        fi
+
+        echo "▶️  Building ${flavor} (${tool})..."
+        # shellcheck disable=SC2086
+        docker build ${build_args} --build-arg TG=yes --build-arg TARGETARCH=amd64 -t "$image" .
+
+        echo ""
+        echo "▶️  Running diagnostic.sh..."
+        docker run --rm "$image" diagnostic.sh
+
+        echo ""
+        echo "✅ Diagnostic passed for ${flavor} (${tool})"
 
   git:get-pr-template:
     desc: Get pull request template
