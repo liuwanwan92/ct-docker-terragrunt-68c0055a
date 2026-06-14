@@ -125,6 +125,32 @@ Additionally, tool-variant tests verify:
 - OT image contains the exact OpenTofu version and does not contain Terraform.
 - Both variants validate exact Terragrunt and flavor-specific tool versions sourced from Dockerfile ARG values.
 
+## Diagnostic checks
+
+Beyond the structure tests above, a **diagnostic regression check** rebuilds each flavor and probes it
+dimension-by-dimension so a failure points straight at the broken spot — the entrypoint script, a tool
+version, or a missing cloud command — instead of a single opaque failure.
+
+It runs in CI via the `(D) Image Diagnostics` workflow on every pushed branch (and on demand via
+`workflow_dispatch`), across the full matrix of all flavors × both engines (`tf`/`ot`) in parallel
+(`fail-fast: false`, so every variant reports independently). Each variant is rebuilt locally
+(single-arch, `--load`) using a dedicated buildx cache scope, so the diagnostics never pull published
+tags and never disturb the release pipeline or its cache.
+
+Run it locally with [Task](https://taskfile.dev):
+
+```
+task diagnose FLAVOR=aws-gcp          # build aws-gcp locally and diagnose both tf and ot images
+task diagnose FLAVOR=plain TOOL=tf    # only the tf image
+task diagnose-all                     # full matrix (all flavors x tf+ot) in parallel
+```
+
+On failure the check prints a per-dimension table and a `BROKEN` summary naming the failing
+dimension(s) — `ENGINE`, `TG`, `CLOUD`, `HELPERS`, `FILES`, `ENTRYPOINT` — with the offending command
+output (plus a root-cause hint when an entrypoint failure is downstream of a missing binary), and exits
+non-zero. The probe logic lives in `tests/diagnose.sh`; it runs the real `entrypoint.sh` and asserts
+each cloud CLI both is present (for flavors that should have it) and is absent (for flavors that should not).
+
 
 # Usage
 

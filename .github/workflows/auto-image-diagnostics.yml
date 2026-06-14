@@ -1,0 +1,56 @@
+name: (D) Image Diagnostics
+
+on:
+  push:
+    branches-ignore:
+      - master
+      - main
+      - release/**
+      - dependabot/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    name: Diagnose ${{ matrix.flavor }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor:
+          - slim
+          - plain
+          - aws
+          - azure
+          - gcp
+          - aws-azure
+          - aws-gcp
+          - azure-gcp
+          - aws-azure-gcp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Install Task
+        uses: go-task/setup-task@v2
+        with:
+          version: 3.x
+
+      - name: Install Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Export GitHub Actions cache runtime
+        uses: crazy-max/ghaction-github-runtime@v3
+
+      - name: Build flavor locally and run diagnostics (tf + ot)
+        env:
+          FLAVOR: ${{ matrix.flavor }}
+          DOCKER_BUILDKIT: 1
+          TERM: xterm-256color
+        run: task diagnose FLAVOR="$FLAVOR"

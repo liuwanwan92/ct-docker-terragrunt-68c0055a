@@ -1,0 +1,98 @@
+version: '3'
+
+silent: true
+
+vars:
+  DIAG_FLAVORS: slim plain aws azure gcp aws-azure aws-gcp azure-gcp aws-azure-gcp
+  DOCKER_ORG_NAME:
+    sh: echo "${DOCKER_ORG_NAME:-devopsinfra}"
+  DOCKER_IMAGE: docker-terragrunt
+  DOCKER_NAME: '{{.DOCKER_ORG_NAME}}/{{.DOCKER_IMAGE}}'
+  EXP_TF:
+    sh: sed -nE 's/^ARG TF_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
+  EXP_OT:
+    sh: sed -nE 's/^ARG OT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
+  EXP_TG:
+    sh: sed -nE 's/^ARG TG_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
+  EXP_AWS:
+    sh: sed -nE 's/^aws-cli~=([0-9]+\.[0-9]+)$/\1/p' alpine-packages-aws.txt | head -1
+  EXP_GCP:
+    sh: sed -nE 's/^ARG GCP_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
+  EXP_AZ:
+    sh: sed -nE 's/^ARG AZ_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
+  EXP_TFLINT:
+    sh: sed -nE 's/^ARG TFLINT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
+  EXP_HCLEDIT:
+    sh: sed -nE 's/^ARG HCLEDIT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
+  EXP_SOPS:
+    sh: sed -nE 's/^ARG SOPS_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
+
+tasks:
+  tests:diagnose:_one:
+    desc: Run diagnose.sh against an already-built local diag- image for one flavor/tool
+    requires:
+      vars: [FLAVOR, TOOL]
+    cmds:
+      - |
+        set -eu
+        flavor='{{.FLAVOR}}'
+        tool='{{.TOOL}}'
+        if [ "$tool" = "tf" ]; then
+          combo="tf-{{.EXP_TF}}-tg-{{.EXP_TG}}"
+        else
+          combo="ot-{{.EXP_OT}}-tg-{{.EXP_TG}}"
+        fi
+        image="{{.DOCKER_NAME}}:diag-${flavor}-${combo}"
+        echo "▶️ Diagnosing ${image}"
+        docker run --rm --pull never \
+          -e FLAVOR="$flavor" \
+          -e TOOL="$tool" \
+          -e EXPECTED_TF_VERSION='{{.EXP_TF}}' \
+          -e EXPECTED_OT_VERSION='{{.EXP_OT}}' \
+          -e EXPECTED_TG_VERSION='{{.EXP_TG}}' \
+          -e EXPECTED_AWS_VERSION='{{.EXP_AWS}}' \
+          -e EXPECTED_GCP_VERSION='{{.EXP_GCP}}' \
+          -e EXPECTED_AZ_VERSION='{{.EXP_AZ}}' \
+          -e EXPECTED_TFLINT_VERSION='{{.EXP_TFLINT}}' \
+          -e EXPECTED_HCLEDIT_VERSION='{{.EXP_HCLEDIT}}' \
+          -e EXPECTED_SOPS_VERSION='{{.EXP_SOPS}}' \
+          -v "$PWD/tests:/tests:ro" \
+          "$image" bash /tests/diagnose.sh
+
+  diagnose:
+    desc: 'Build a flavor locally (single-arch, --load) and diagnose it. Usage: task diagnose FLAVOR=aws-gcp [TOOL=tf|ot]'
+    requires:
+      vars: [FLAVOR]
+    cmds:
+      - task: terragrunt:build:local:_flavor
+        vars:
+          FLAVOR: '{{.FLAVOR}}'
+      - |
+        set -eu
+        tool='{{.TOOL}}'
+        if [ -n "$tool" ]; then
+          task tests:diagnose:_one FLAVOR='{{.FLAVOR}}' TOOL="$tool"
+        else
+          task tests:diagnose:_one FLAVOR='{{.FLAVOR}}' TOOL=tf
+          task tests:diagnose:_one FLAVOR='{{.FLAVOR}}' TOOL=ot
+        fi
+
+  diagnose-all:
+    desc: Build every flavor locally and diagnose the full 9 x (tf+ot) matrix in parallel
+    cmds:
+      - |
+        set -eu
+        pids=""
+        fail=0
+        for fl in {{.DIAG_FLAVORS}}; do
+          task diagnose FLAVOR="$fl" &
+          pids="$pids $!"
+        done
+        for p in $pids; do
+          wait "$p" || fail=1
+        done
+        if [ "$fail" -ne 0 ]; then
+          echo "❌ One or more flavors failed diagnostics"
+          exit 1
+        fi
+        echo "✅ All flavors passed diagnostics"

@@ -237,6 +237,9 @@ tasks:
         tf_tg='{{.TF_TG_VERSION}}'
         ot_tg='{{.OT_TG_VERSION}}'
         full_version='{{.FULL_VERSION}}'
+        load='{{default "false" .LOAD}}'
+        platform='{{default "linux/amd64,linux/arm64" .PLATFORM}}'
+        cache_scope='{{default "" .CACHE_SCOPE}}'
 
         if [ "$tool" = "tf" ]; then
           tf_install='yes'
@@ -307,7 +310,8 @@ tasks:
             ;;
         esac
 
-        cmd=(docker buildx build --platform linux/amd64,linux/arm64 --file Dockerfile)
+        cmd=(docker buildx build --platform "$platform" --file Dockerfile)
+        if [ "$load" != "true" ]; then
         cmd+=(--annotation "index:org.label-schema.build-date={{.BUILD_DATE}}")
         cmd+=(--annotation "index:org.label-schema.name={{.LABEL_NAME}}")
         cmd+=(--annotation "index:org.label-schema.description={{.LABEL_DESCRIPTION}}")
@@ -352,11 +356,22 @@ tasks:
         cmd+=(--label "org.opencontainers.image.description={{.LABEL_DESCRIPTION}}")
         cmd+=(--label "maintainer={{.LABEL_AUTHOR}}")
         cmd+=(--label "repository={{.LABEL_REPO_URL}}")
+        fi
         if [ "$push" = "true" ]; then
           cmd+=(--push)
         fi
+        if [ "$load" = "true" ]; then
+          cmd+=(--load)
+        fi
+        if [ -n "$cache_scope" ] && [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ]; then
+          cmd+=(--cache-from "type=gha,scope=$cache_scope")
+          cmd+=(--cache-to "type=gha,mode=max,scope=$cache_scope")
+        fi
         cmd+=("${args[@]}")
         cmd+=(--build-arg TF="$tf_install" --build-arg OT="$ot_install" --build-arg TG=yes)
+        if [ "$load" = "true" ]; then
+          cmd+=(--tag "{{.DOCKER_NAME}}:diag-${tag_prefix}${combo_version}")
+        else
         docker_username='{{.DOCKER_USERNAME}}'
         github_username='{{.GITHUB_USERNAME}}'
         has_dockerhub=false
@@ -413,6 +428,7 @@ tasks:
               cmd+=(--tag "{{.GITHUB_NAME}}:${prefix}latest")
             fi
           fi
+        fi
         fi
         cmd+=(.)
 
@@ -525,6 +541,27 @@ tasks:
       - task: terragrunt:build:_flavor
         vars:
           FLAVOR: aws-azure-gcp
+
+  terragrunt:build:local:_flavor:
+    internal: true
+    desc: Build both tf and ot variants of a flavor locally (single-arch, --load) for diagnostics
+    requires:
+      vars: [FLAVOR]
+    cmds:
+      - task: terragrunt:build:_variant
+        vars:
+          FLAVOR: '{{.FLAVOR}}'
+          TOOL: tf
+          LOAD: 'true'
+          PLATFORM: linux/amd64
+          CACHE_SCOPE: 'diag-{{.FLAVOR}}'
+      - task: terragrunt:build:_variant
+        vars:
+          FLAVOR: '{{.FLAVOR}}'
+          TOOL: ot
+          LOAD: 'true'
+          PLATFORM: linux/amd64
+          CACHE_SCOPE: 'diag-{{.FLAVOR}}'
 
   terragrunt:push:parallel:
     desc: Push all images in parallel
