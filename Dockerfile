@@ -192,6 +192,24 @@ RUN if [ "${AZURE}" = "yes" ]; then \
   fi
 
 COPY fmt/format-hcl fmt/fmt.sh fmt/terragrunt-fmt.sh entrypoint.sh /usr/bin/
+
+# Embed build args as labels for diagnostic inspection
+LABEL devops-infra.build-args.slim="${SLIM}" \
+      devops-infra.build-args.tf="${TF}" \
+      devops-infra.build-args.ot="${OT}" \
+      devops-infra.build-args.tg="${TG}" \
+      devops-infra.build-args.aws="${AWS}" \
+      devops-infra.build-args.gcp="${GCP}" \
+      devops-infra.build-args.azure="${AZURE}" \
+      devops-infra.build-args.tf-version="${TF_VERSION}" \
+      devops-infra.build-args.ot-version="${OT_VERSION}" \
+      devops-infra.build-args.tg-version="${TG_VERSION}" \
+      devops-infra.build-args.gcp-version="${GCP_VERSION}" \
+      devops-infra.build-args.az-version="${AZ_VERSION}" \
+      devops-infra.build-args.tflint-version="${TFLINT_VERSION}" \
+      devops-infra.build-args.hcledit-version="${HCLEDIT_VERSION}" \
+      devops-infra.build-args.sops-version="${SOPS_VERSION}"
+
 SHELL ["/bin/ash", "-euxo", "pipefail", "-c"]
 RUN chmod +x \
     /usr/bin/format-hcl \

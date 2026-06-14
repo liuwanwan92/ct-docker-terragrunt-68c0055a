@@ -92,6 +92,11 @@ tasks:
         echo "  push-parallel, push-slim, push-plain, push-aws, push-azure"
         echo "  push-aws-azure, push-gcp, push-aws-gcp, push-azure-gcp"
         echo "  push-aws-azure-gcp"
+        echo ""
+        echo "Inspection / diagnostic tasks:"
+        echo "  inspect-all, inspect-slim, inspect-plain, inspect-aws"
+        echo "  inspect-azure, inspect-aws-azure, inspect-gcp, inspect-aws-gcp"
+        echo "  inspect-azure-gcp, inspect-aws-azure-gcp"
 
   terragrunt:login:
     desc: Log into all registries
@@ -730,3 +735,209 @@ tasks:
     desc: Push image with AWS, Azure and GCP CLIs
     cmds:
       - task terragrunt:push:aws-azure-gcp
+
+  # ---- Image inspection / diagnostic tasks ----
+
+  terragrunt:inspect:_variant:
+    internal: true
+    desc: Run inspect-image.sh for a single flavor/tool variant
+    requires:
+      vars: [FLAVOR, TOOL]
+    cmds:
+      - |
+        set -eu
+        flavor='{{.FLAVOR}}'
+        tool='{{.TOOL}}'
+        prefix='{{.EFFECTIVE_PREFIX}}'
+        tf_tg='{{.TF_TG_VERSION}}'
+        ot_tg='{{.OT_TG_VERSION}}'
+        tf_ver='{{.TF_VERSION}}'
+        ot_ver='{{.OT_VERSION}}'
+        tg_ver='{{.TG_VERSION}}'
+        aws_ver='{{.AWS_VERSION}}'
+        gcp_ver='{{.GCP_VERSION}}'
+        az_ver='{{.AZ_VERSION}}'
+
+        if [ "$tool" = "tf" ]; then
+          combo_version="$tf_tg"
+        else
+          combo_version="$ot_tg"
+        fi
+
+        case "$flavor" in
+          slim)         tag_prefix='slim-' ;;
+          plain)        tag_prefix='plain-' ;;
+          aws)          tag_prefix='aws-' ;;
+          azure)        tag_prefix='azure-' ;;
+          gcp)          tag_prefix='gcp-' ;;
+          aws-azure)    tag_prefix='aws-azure-' ;;
+          aws-gcp)      tag_prefix='aws-gcp-' ;;
+          azure-gcp)    tag_prefix='azure-gcp-' ;;
+          aws-azure-gcp) tag_prefix='aws-azure-gcp-' ;;
+          *) echo "Unknown flavor: $flavor"; exit 1 ;;
+        esac
+
+        image="{{.DOCKER_NAME}}:${prefix}${tag_prefix}${combo_version}"
+
+        version_args=()
+        version_args+=(--tf-version "$tf_ver")
+        version_args+=(--ot-version "$ot_ver")
+        version_args+=(--tg-version "$tg_ver")
+        [ -n "$aws_ver" ] && version_args+=(--aws-version "$aws_ver")
+        [ -n "$gcp_ver" ] && version_args+=(--gcp-version "$gcp_ver")
+        [ -n "$az_ver" ]  && version_args+=(--az-version "$az_ver")
+
+        printf '\n%sInspecting %s (%s)%s\n' \
+          "$(tput bold 2>/dev/null || true)" "$image" "$tool" \
+          "$(tput sgr0 2>/dev/null || true)"
+
+        bash scripts/inspect-image.sh "$image" "$flavor" "$tool" "${version_args[@]}"
+
+  terragrunt:inspect:_flavor:
+    internal: true
+    desc: Inspect both tf and ot variants for a flavor
+    requires:
+      vars: [FLAVOR]
+    cmds:
+      - task: terragrunt:inspect:_variant
+        vars:
+          FLAVOR: '{{.FLAVOR}}'
+          TOOL: tf
+      - task: terragrunt:inspect:_variant
+        vars:
+          FLAVOR: '{{.FLAVOR}}'
+          TOOL: ot
+
+  terragrunt:inspect:all:
+    desc: Inspect all built Docker images
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: slim
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: plain
+      - |
+        set -eu
+        failed=0
+        for fl in {{.FLAVORS}}; do
+          task "terragrunt:inspect:_flavor" FLAVOR="$fl" || failed=$((failed + 1))
+        done
+        if [ "$failed" -gt 0 ]; then
+          echo "❌ $failed flavor(s) failed inspection"
+          exit 1
+        fi
+        echo "✅ All flavors passed inspection"
+
+  terragrunt:inspect:slim:
+    desc: Inspect slim image
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: slim
+
+  terragrunt:inspect:plain:
+    desc: Inspect plain image
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: plain
+
+  terragrunt:inspect:aws:
+    desc: Inspect AWS image
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: aws
+
+  terragrunt:inspect:azure:
+    desc: Inspect Azure image
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: azure
+
+  terragrunt:inspect:aws-azure:
+    desc: Inspect AWS+Azure image
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: aws-azure
+
+  terragrunt:inspect:gcp:
+    desc: Inspect GCP image
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: gcp
+
+  terragrunt:inspect:aws-gcp:
+    desc: Inspect AWS+GCP image
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: aws-gcp
+
+  terragrunt:inspect:azure-gcp:
+    desc: Inspect Azure+GCP image
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: azure-gcp
+
+  terragrunt:inspect:aws-azure-gcp:
+    desc: Inspect AWS+Azure+GCP image
+    cmds:
+      - task: terragrunt:inspect:_flavor
+        vars:
+          FLAVOR: aws-azure-gcp
+
+  inspect-all:
+    desc: Inspect all built Docker images
+    cmds:
+      - task terragrunt:inspect:all
+
+  inspect-slim:
+    desc: Inspect slim image
+    cmds:
+      - task terragrunt:inspect:slim
+
+  inspect-plain:
+    desc: Inspect plain image
+    cmds:
+      - task terragrunt:inspect:plain
+
+  inspect-aws:
+    desc: Inspect AWS image
+    cmds:
+      - task terragrunt:inspect:aws
+
+  inspect-azure:
+    desc: Inspect Azure image
+    cmds:
+      - task terragrunt:inspect:azure
+
+  inspect-aws-azure:
+    desc: Inspect AWS+Azure image
+    cmds:
+      - task terragrunt:inspect:aws-azure
+
+  inspect-gcp:
+    desc: Inspect GCP image
+    cmds:
+      - task terragrunt:inspect:gcp
+
+  inspect-aws-gcp:
+    desc: Inspect AWS+GCP image
+    cmds:
+      - task terragrunt:inspect:aws-gcp
+
+  inspect-azure-gcp:
+    desc: Inspect Azure+GCP image
+    cmds:
+      - task terragrunt:inspect:azure-gcp
+
+  inspect-aws-azure-gcp:
+    desc: Inspect AWS+Azure+GCP image
+    cmds:
+      - task terragrunt:inspect:aws-azure-gcp

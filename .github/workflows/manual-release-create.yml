@@ -172,6 +172,30 @@ jobs:
           image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
           config: tests/ot.yml
 
+      - name: Image inspection - ${{ matrix.flavor }} (TF image)
+        run: |
+          bash scripts/inspect-image.sh \
+            "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            "${{ matrix.flavor }}" tf \
+            --tf-version "${{ env.TF_VERSION }}" \
+            --ot-version "${{ env.OT_VERSION }}" \
+            --tg-version "${{ env.TG_VERSION }}" \
+            --aws-version "${{ env.AWS_VERSION }}" \
+            --gcp-version "${{ env.GCP_VERSION }}" \
+            --az-version "${{ env.AZ_VERSION }}"
+
+      - name: Image inspection - ${{ matrix.flavor }} (OT image)
+        run: |
+          bash scripts/inspect-image.sh \
+            "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            "${{ matrix.flavor }}" ot \
+            --tf-version "${{ env.TF_VERSION }}" \
+            --ot-version "${{ env.OT_VERSION }}" \
+            --tg-version "${{ env.TG_VERSION }}" \
+            --aws-version "${{ env.AWS_VERSION }}" \
+            --gcp-version "${{ env.GCP_VERSION }}" \
+            --az-version "${{ env.AZ_VERSION }}"
+
   build-and-push-only:
     name: Build & push only
     if: ${{ inputs.build-and-push-only }}
@@ -277,6 +301,30 @@ jobs:
         with:
           image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
           config: tests/ot.yml
+
+      - name: Image inspection - ${{ matrix.flavor }} (TF image)
+        run: |
+          bash scripts/inspect-image.sh \
+            "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            "${{ matrix.flavor }}" tf \
+            --tf-version "${{ env.TF_VERSION }}" \
+            --ot-version "${{ env.OT_VERSION }}" \
+            --tg-version "${{ env.TG_VERSION }}" \
+            --aws-version "${{ env.AWS_VERSION }}" \
+            --gcp-version "${{ env.GCP_VERSION }}" \
+            --az-version "${{ env.AZ_VERSION }}"
+
+      - name: Image inspection - ${{ matrix.flavor }} (OT image)
+        run: |
+          bash scripts/inspect-image.sh \
+            "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            "${{ matrix.flavor }}" ot \
+            --tf-version "${{ env.TF_VERSION }}" \
+            --ot-version "${{ env.OT_VERSION }}" \
+            --tg-version "${{ env.TG_VERSION }}" \
+            --aws-version "${{ env.AWS_VERSION }}" \
+            --gcp-version "${{ env.GCP_VERSION }}" \
+            --az-version "${{ env.AZ_VERSION }}"
 
   release:
     name: Release
