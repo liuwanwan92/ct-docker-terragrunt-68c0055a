@@ -245,6 +245,24 @@ tasks:
           echo "VERSION_BRANCH=$version_branch" >> "$GITHUB_ENV"
         fi
 
+  version:env:
+    desc: Print resolved version KEY=VALUE pairs (shared by tests and CI env)
+    cmds:
+      - |
+        echo "TF_VERSION={{.EFFECTIVE_TF_VERSION}}"
+        echo "OT_VERSION={{.EFFECTIVE_OT_VERSION}}"
+        echo "TG_VERSION={{.EFFECTIVE_TG_VERSION}}"
+        echo "AWS_VERSION={{.AWS_VERSION}}"
+        echo "AZ_VERSION={{.AZ_VERSION}}"
+        echo "GCP_VERSION={{.GCP_VERSION}}"
+        echo "TFLINT_VERSION={{.TFLINT_VERSION}}"
+        echo "HCLEDIT_VERSION={{.HCLEDIT_VERSION}}"
+        echo "SOPS_VERSION={{.SOPS_VERSION}}"
+        echo "FULL_VERSION={{.FULL_VERSION}}"
+        echo "EFFECTIVE_PREFIX={{.EFFECTIVE_PREFIX}}"
+        echo "DOCKER_NAME={{.DOCKER_NAME}}"
+        echo "GITHUB_NAME={{.GITHUB_NAME}}"
+
   terragrunt:build:_variant:
     internal: true
     desc: Internal helper to build one flavor/tool variant
@@ -256,6 +274,11 @@ tasks:
         flavor='{{.FLAVOR}}'
         tool='{{.TOOL}}'
         push='{{default "false" .PUSH}}'
+        output='{{default "push" .OUTPUT}}'
+        case "$output" in
+          push|load) ;;
+          *) echo "❌ Unknown OUTPUT '$output' (expected push or load)"; exit 1 ;;
+        esac
         prefix='{{.EFFECTIVE_PREFIX}}'
         tf_tg='{{.TF_TG_VERSION}}'
         ot_tg='{{.OT_TG_VERSION}}'
@@ -330,7 +353,17 @@ tasks:
             ;;
         esac
 
-        cmd=(docker buildx build --platform linux/amd64,linux/arm64 --file Dockerfile)
+        if [ "$output" = "load" ]; then
+          host_arch="$(uname -m)"
+          case "$host_arch" in
+            x86_64|amd64) platform='linux/amd64' ;;
+            aarch64|arm64) platform='linux/arm64' ;;
+            *) platform="linux/${host_arch}" ;;
+          esac
+        else
+          platform='linux/amd64,linux/arm64'
+        fi
+        cmd=(docker buildx build --platform "$platform" --file Dockerfile)
         cmd+=(--annotation "index:org.label-schema.build-date={{.BUILD_DATE}}")
         cmd+=(--annotation "index:org.label-schema.name={{.LABEL_NAME}}")
         cmd+=(--annotation "index:org.label-schema.description={{.LABEL_DESCRIPTION}}")
@@ -375,7 +408,9 @@ tasks:
         cmd+=(--label "org.opencontainers.image.description={{.LABEL_DESCRIPTION}}")
         cmd+=(--label "maintainer={{.LABEL_AUTHOR}}")
         cmd+=(--label "repository={{.LABEL_REPO_URL}}")
-        if [ "$push" = "true" ]; then
+        if [ "$output" = "load" ]; then
+          cmd+=(--load)
+        elif [ "$push" = "true" ]; then
           cmd+=(--push)
         fi
         cmd+=("${args[@]}")

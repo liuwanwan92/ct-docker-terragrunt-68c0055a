@@ -1,0 +1,115 @@
+version: '3'
+
+silent: true
+
+tasks:
+  test:_run:
+    internal: true
+    desc: Resolve versions from the single source, then run the shared runner
+    requires:
+      vars: [FLAVOR]
+    cmds:
+      - |
+        set -eu
+        # Single source of truth: every expected version comes from the same
+        # resolver that builds the image tags, so verdicts cannot diverge.
+        eval "$(task version:env | grep -E '^[A-Za-z_][A-Za-z0-9_]*=')"
+        export TF_VERSION OT_VERSION TG_VERSION
+        export AWS_VERSION AZ_VERSION GCP_VERSION
+        export TFLINT_VERSION HCLEDIT_VERSION SOPS_VERSION
+        export FULL_VERSION
+        FLAVOR='{{.FLAVOR}}' \
+        SOURCE='{{default "build" .SOURCE}}' \
+        IMAGE_PREFIX="${EFFECTIVE_PREFIX:-}" \
+        IMAGE_NAME="${DOCKER_NAME}" \
+        sh tests/run-structure-test.sh
+
+  test-slim:
+    desc: Validate the slim image (tf and ot variants)
+    cmds:
+      - task: test:_run
+        vars: {FLAVOR: slim}
+
+  test-plain:
+    desc: Validate the plain image (tf and ot variants)
+    cmds:
+      - task: test:_run
+        vars: {FLAVOR: plain}
+
+  test-aws:
+    desc: Validate the AWS image (tf and ot variants)
+    cmds:
+      - task: test:_run
+        vars: {FLAVOR: aws}
+
+  test-azure:
+    desc: Validate the Azure image (tf and ot variants)
+    cmds:
+      - task: test:_run
+        vars: {FLAVOR: azure}
+
+  test-aws-azure:
+    desc: Validate the AWS+Azure image (tf and ot variants)
+    cmds:
+      - task: test:_run
+        vars: {FLAVOR: aws-azure}
+
+  test-gcp:
+    desc: Validate the GCP image (tf and ot variants)
+    cmds:
+      - task: test:_run
+        vars: {FLAVOR: gcp}
+
+  test-aws-gcp:
+    desc: Validate the AWS+GCP image (tf and ot variants)
+    cmds:
+      - task: test:_run
+        vars: {FLAVOR: aws-gcp}
+
+  test-azure-gcp:
+    desc: Validate the Azure+GCP image (tf and ot variants)
+    cmds:
+      - task: test:_run
+        vars: {FLAVOR: azure-gcp}
+
+  test-aws-azure-gcp:
+    desc: Validate the AWS+Azure+GCP image (tf and ot variants)
+    cmds:
+      - task: test:_run
+        vars: {FLAVOR: aws-azure-gcp}
+
+  test-all:
+    desc: Validate every flavor (slim, plain and all cloud combinations)
+    cmds:
+      - |
+        set -eu
+        for fl in slim plain aws azure aws-azure gcp aws-gcp azure-gcp aws-azure-gcp; do
+          task "test-${fl}"
+        done
+
+  test:unit:
+    desc: Run lightweight resolver/identity unit tests (no Docker required)
+    cmds:
+      - |
+        set -eu
+        if [ ! -d tests/unit ]; then
+          echo "INFO: no tests/unit directory; nothing to run"
+          exit 0
+        fi
+        rc=0
+        any=0
+        for t in tests/unit/*.sh; do
+          [ -f "$t" ] || continue
+          any=1
+          echo "▶️  $t"
+          if sh "$t"; then
+            echo "✅ $t"
+          else
+            echo "❌ $t"
+            rc=1
+          fi
+        done
+        if [ "$any" = "0" ]; then
+          echo "INFO: no unit tests found under tests/unit"
+        fi
+        exit "$rc"

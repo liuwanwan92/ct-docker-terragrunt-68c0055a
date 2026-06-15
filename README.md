@@ -106,7 +106,9 @@ Tag of the image tells also which cloud API/SDK is included in the image.
 ## Test coverage matrix
 
 Container-structure-tests validate both positive and negative cases for installed software.
-For each flavor, tests run against both image variants (`-tf-...` and `-ot-...`).
+For each flavor, tests run against both image variants (`-tf-...` and `-ot-...`). Every cloud CLI
+expected to be present is checked against an **exact** version — `aws` from `alpine-packages-aws.txt`,
+`az` and `gcloud` from their Dockerfile `ARG` values — not merely for its presence.
 
 | Flavor          | Expected cloud CLIs present | Expected cloud CLIs absent | Extra constraints checked                                                                  |
 |-----------------|-----------------------------|----------------------------|--------------------------------------------------------------------------------------------|
@@ -124,6 +126,21 @@ Additionally, tool-variant tests verify:
 - TF image contains the exact Terraform version and does not contain OpenTofu.
 - OT image contains the exact OpenTofu version and does not contain Terraform.
 - Both variants validate exact Terragrunt and flavor-specific tool versions sourced from Dockerfile ARG values.
+
+### Running tests locally
+
+Local runs and CI share a single executor (`tests/run-structure-test.sh`), so a given image yields
+the same verdict everywhere. Docker is required for the image tests.
+
+- `task test-<flavor>` — build the flavor for the host architecture and run its
+  container-structure-tests against both the `-tf-` and `-ot-` variants, e.g. `task test-aws`.
+- `task test-all` — validate every flavor.
+- `task test:unit` — run the lightweight resolver/identity unit tests (no Docker required).
+
+Locally the image is built and loaded; in CI the just-pushed image is pulled (`SOURCE=pull`).
+Both paths resolve the expected versions from the same source and enforce an image-identity guard
+(the image's `org.opencontainers.image.version` label must equal the resolved version), so a stale
+or mismatched image cannot pass.
 
 
 # Usage

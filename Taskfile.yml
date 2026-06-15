@@ -17,6 +17,9 @@ includes:
   terragrunt:
     taskfile: ./Taskfile.terragrunt.yml
     flatten: true
+  test:
+    taskfile: ./Taskfile.test.yml
+    flatten: true
 
 tasks:
   default:
