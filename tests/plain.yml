@@ -1,6 +1,9 @@
 schemaVersion: 2.0.0
 
 commandTests:
+  - name: Entrypoint smoke
+    command: entrypoint.sh
+    expectedOutput: [terragrunt]
   - name: Alpine version
     command: cat
     args: [/etc/os-release]

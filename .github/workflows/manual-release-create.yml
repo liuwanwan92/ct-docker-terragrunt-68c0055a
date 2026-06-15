@@ -166,29 +166,19 @@ jobs:
           pull_with_retry "${DOCKER_IMAGE}:${FLAVOR}-tf-${TF_VERSION}-tg-${TG_VERSION}"
           pull_with_retry "${DOCKER_IMAGE}:${FLAVOR}-ot-${OT_VERSION}-tg-${TG_VERSION}"
 
-      - name: Cont.Struc.Test - ${{ matrix.flavor }} (TF image)
-        uses: devops-infra/action-container-structure-test@v1
-        with:
-          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}
-          config: tests/${{ matrix.flavor }}.yml
+      - name: Install container-structure-test
+        run: |
+          CST_VERSION="$(sed -nE 's/^CST_VERSION=([0-9.]+)$/\1/p' tests/contract.env | head -1)"
+          sudo curl -fsSL -o /usr/local/bin/container-structure-test \
+            "https://storage.googleapis.com/container-structure-test/v${CST_VERSION}/container-structure-test-linux-amd64"
+          sudo chmod +x /usr/local/bin/container-structure-test
+          container-structure-test version
 
-      - name: Cont.Struc.Test - ${{ matrix.flavor }} (OT image)
-        uses: devops-infra/action-container-structure-test@v1
-        with:
-          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
-          config: tests/${{ matrix.flavor }}.yml
-
-      - name: Cont.Struc.Test - Terraform
-        uses: devops-infra/action-container-structure-test@v1
-        with:
-          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}
-          config: tests/tf.yml
-
-      - name: Cont.Struc.Test - OpenTofu
-        uses: devops-infra/action-container-structure-test@v1
-        with:
-          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
-          config: tests/ot.yml
+      - name: Acceptance & triage (task test, live)
+        env:
+          TF_IMAGE: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}
+          OT_IMAGE: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
+        run: task test:${{ matrix.flavor }} MODE=live
 
   build-and-push-only:
     name: Build & push only
@@ -290,29 +280,19 @@ jobs:
           pull_with_retry "${DOCKER_IMAGE}:${FLAVOR}-tf-${TF_VERSION}-tg-${TG_VERSION}"
           pull_with_retry "${DOCKER_IMAGE}:${FLAVOR}-ot-${OT_VERSION}-tg-${TG_VERSION}"
 
-      - name: Cont.Struc.Test - ${{ matrix.flavor }} (TF image)
-        uses: devops-infra/action-container-structure-test@v1
-        with:
-          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}
-          config: tests/${{ matrix.flavor }}.yml
+      - name: Install container-structure-test
+        run: |
+          CST_VERSION="$(sed -nE 's/^CST_VERSION=([0-9.]+)$/\1/p' tests/contract.env | head -1)"
+          sudo curl -fsSL -o /usr/local/bin/container-structure-test \
+            "https://storage.googleapis.com/container-structure-test/v${CST_VERSION}/container-structure-test-linux-amd64"
+          sudo chmod +x /usr/local/bin/container-structure-test
+          container-structure-test version
 
-      - name: Cont.Struc.Test - ${{ matrix.flavor }} (OT image)
-        uses: devops-infra/action-container-structure-test@v1
-        with:
-          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
-          config: tests/${{ matrix.flavor }}.yml
-
-      - name: Cont.Struc.Test - Terraform
-        uses: devops-infra/action-container-structure-test@v1
-        with:
-          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}
-          config: tests/tf.yml
-
-      - name: Cont.Struc.Test - OpenTofu
-        uses: devops-infra/action-container-structure-test@v1
-        with:
-          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
-          config: tests/ot.yml
+      - name: Acceptance & triage (task test, live)
+        env:
+          TF_IMAGE: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}
+          OT_IMAGE: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
+        run: task test:${{ matrix.flavor }} MODE=live
 
   release:
     name: Release

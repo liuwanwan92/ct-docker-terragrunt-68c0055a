@@ -1,0 +1,19 @@
+# tests/known-issues.txt — registry of KNOWN, accepted version mismatches (xfail).
+#
+# The harness (tests/lib/common.sh :: is_known_issue) consults this file. A
+# pinned-binary version mismatch whose key is listed here is reported as XFAIL
+# (yellow) instead of FAIL (red), so a known-but-unfixed upstream drift does not
+# turn the whole suite red — while still being reported loudly every run.
+#
+# If a listed issue starts PASSING again, the harness emits an XPASS *failure*
+# that tells you to delete the stale line. Keep this file empty when there are
+# no outstanding known issues.
+#
+# Format (one per line):   <flavor>-<tool>:<binary>
+#   flavor : slim|plain|aws|azure|gcp|aws-azure|aws-gcp|azure-gcp|aws-azure-gcp
+#   tool   : tf | ot
+#   binary : terraform|tofu|terragrunt|tflint|hcledit|sops|aws|az|gcloud
+#
+# Examples (commented out — these are NOT active):
+#   azure-gcp-ot:gcloud
+#   plain-tf:sops

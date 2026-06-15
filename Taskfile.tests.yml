@@ -1,0 +1,112 @@
+version: '3'
+silent: true
+
+# Acceptance & triage harness entry points (local + CI share these).
+#
+#   task test               # full suite: declaration + every variant (parallel)
+#   task test:contract      # declaration cross-check only (no Docker)
+#   task test:<flavor>      # one flavor, both tf + ot
+#   task test:parallel      # every variant, in parallel
+#   task test:selftest      # prove the harness goes red on real breakage
+#
+# Fixture mode (no Docker) is the default. CI sets MODE=live and exports
+# TF_IMAGE / OT_IMAGE so the very same checks run against the real images:
+#   task test:<flavor> MODE=live   (with TF_IMAGE / OT_IMAGE in the environment)
+
+vars:
+  FLAVORS: slim plain aws azure gcp aws-azure aws-gcp azure-gcp aws-azure-gcp
+
+tasks:
+  # Internal: verify one flavor's tf and ot variants. MODE flows from the CLI
+  # var (global) so both direct and parallel invocations honor it; TF_IMAGE /
+  # OT_IMAGE come from the environment (empty => fixture synthesizes the tag).
+  _flavor:
+    internal: true
+    cmds:
+      - MODE='{{.MODE | default "fixture"}}' bash tests/verify.sh --flavor {{.FLAVOR}} --tool tf --image "${TF_IMAGE:-}"
+      - MODE='{{.MODE | default "fixture"}}' bash tests/verify.sh --flavor {{.FLAVOR}} --tool ot --image "${OT_IMAGE:-}"
+
+  test:
+    desc: Full acceptance suite — declaration + all variants (parallel)
+    cmds:
+      - task: test:contract
+      - task: test:parallel
+
+  test:contract:
+    desc: Declaration cross-check (contract <-> Dockerfile / packages / README); no Docker
+    cmds:
+      - bash tests/verify.sh --contract-only
+
+  test:selftest:
+    desc: Self-test the harness (clean passes; each fault classifies correctly)
+    cmds:
+      - bash tests/selftest.sh
+
+  test:parallel:
+    desc: Verify all flavors in parallel; aggregate exit status
+    cmds:
+      - |
+        rc=0
+        pids=""
+        for fl in {{.FLAVORS}}; do
+          task test:"$fl" MODE='{{.MODE | default "fixture"}}' &
+          pids="$pids $!"
+        done
+        for p in $pids; do
+          wait "$p" || rc=1
+        done
+        exit "$rc"
+
+  test:slim:
+    desc: Verify the slim variant (tf + ot)
+    cmds:
+      - task: _flavor
+        vars: {FLAVOR: slim}
+
+  test:plain:
+    desc: Verify the plain variant (tf + ot)
+    cmds:
+      - task: _flavor
+        vars: {FLAVOR: plain}
+
+  test:aws:
+    desc: Verify the aws variant (tf + ot)
+    cmds:
+      - task: _flavor
+        vars: {FLAVOR: aws}
+
+  test:azure:
+    desc: Verify the azure variant (tf + ot)
+    cmds:
+      - task: _flavor
+        vars: {FLAVOR: azure}
+
+  test:gcp:
+    desc: Verify the gcp variant (tf + ot)
+    cmds:
+      - task: _flavor
+        vars: {FLAVOR: gcp}
+
+  test:aws-azure:
+    desc: Verify the aws-azure variant (tf + ot)
+    cmds:
+      - task: _flavor
+        vars: {FLAVOR: aws-azure}
+
+  test:aws-gcp:
+    desc: Verify the aws-gcp variant (tf + ot)
+    cmds:
+      - task: _flavor
+        vars: {FLAVOR: aws-gcp}
+
+  test:azure-gcp:
+    desc: Verify the azure-gcp variant (tf + ot)
+    cmds:
+      - task: _flavor
+        vars: {FLAVOR: azure-gcp}
+
+  test:aws-azure-gcp:
+    desc: Verify the aws-azure-gcp variant (tf + ot)
+    cmds:
+      - task: _flavor
+        vars: {FLAVOR: aws-azure-gcp}
