@@ -190,6 +190,30 @@ jobs:
           image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
           config: tests/ot.yml
 
+      - name: Cont.Struc.Test - Entrypoint behavior (TF image)
+        uses: devops-infra/action-container-structure-test@v1
+        with:
+          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}
+          config: tests/entrypoint-behavior.yml
+
+      - name: Cont.Struc.Test - Entrypoint behavior (OT image)
+        uses: devops-infra/action-container-structure-test@v1
+        with:
+          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
+          config: tests/entrypoint-behavior.yml
+
+      - name: Acceptance test - ${{ matrix.flavor }} (TF image)
+        run: |
+          bash tests/run_acceptance.sh \
+            --image "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            --flavor "${{ matrix.flavor }}" --tool tf --no-build
+
+      - name: Acceptance test - ${{ matrix.flavor }} (OT image)
+        run: |
+          bash tests/run_acceptance.sh \
+            --image "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            --flavor "${{ matrix.flavor }}" --tool ot --no-build
+
   build-and-push-only:
     name: Build & push only
     if: ${{ inputs.build-and-push-only }}
@@ -313,6 +337,30 @@ jobs:
         with:
           image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
           config: tests/ot.yml
+
+      - name: Cont.Struc.Test - Entrypoint behavior (TF image)
+        uses: devops-infra/action-container-structure-test@v1
+        with:
+          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}
+          config: tests/entrypoint-behavior.yml
+
+      - name: Cont.Struc.Test - Entrypoint behavior (OT image)
+        uses: devops-infra/action-container-structure-test@v1
+        with:
+          image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
+          config: tests/entrypoint-behavior.yml
+
+      - name: Acceptance test - ${{ matrix.flavor }} (TF image)
+        run: |
+          bash tests/run_acceptance.sh \
+            --image "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            --flavor "${{ matrix.flavor }}" --tool tf --no-build
+
+      - name: Acceptance test - ${{ matrix.flavor }} (OT image)
+        run: |
+          bash tests/run_acceptance.sh \
+            --image "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            --flavor "${{ matrix.flavor }}" --tool ot --no-build
 
   release:
     name: Release

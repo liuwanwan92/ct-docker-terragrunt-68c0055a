@@ -28,3 +28,11 @@ tasks:
     desc: Detailed help
     cmds:
       - task: scripts:help
+
+  test:acceptance:
+    desc: Run image acceptance tests locally (use FLAVORS=slim,plain TOOL=tf to customize)
+    cmds:
+      - bash tests/run_acceptance.sh --flavors "{{.TEST_FLAVORS}}" --tool "{{.TEST_TOOL}}"
+    vars:
+      TEST_FLAVORS: '{{default "slim,plain,aws" .FLAVORS}}'
+      TEST_TOOL: '{{default "both" .TOOL}}'

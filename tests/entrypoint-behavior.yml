@@ -1,0 +1,98 @@
+schemaVersion: 2.0.0
+
+# Flavor-agnostic entrypoint behavior validation.
+# Runs for ALL variants (slim, plain, aws, azure, gcp, etc.)
+# alongside the flavor-specific test config.
+
+commandTests:
+  - name: Entrypoint exits successfully
+    command: entrypoint.sh
+    exitCode: 0
+
+  - name: Entrypoint reports IMAGE-OK
+    command: entrypoint.sh
+    expectedOutput:
+      - "\\[IMAGE-OK\\]"
+
+  - name: Entrypoint does not report IMAGE-FAIL
+    command: bash
+    args:
+      - -lc
+      - >-
+        output="$(entrypoint.sh 2>&1)" &&
+        ! printf '%s' "$output" | grep -qF "[IMAGE-FAIL]"
+
+  - name: Entrypoint reports no variant mismatch
+    command: bash
+    args:
+      - -lc
+      - >-
+        output="$(entrypoint.sh 2>&1)" &&
+        ! printf '%s' "$output" | grep -qF "[VARIANT-MISMATCH]"
+
+  - name: Entrypoint reports no missing binary
+    command: bash
+    args:
+      - -lc
+      - >-
+        output="$(entrypoint.sh 2>&1)" &&
+        ! printf '%s' "$output" | grep -qF "[MISSING-BINARY]"
+
+  - name: At least one IaC engine version reported
+    command: bash
+    args:
+      - -lc
+      - |
+        output="$(entrypoint.sh 2>&1)"
+        has_tf="$(printf '%s' "$output" | grep -cF '[VERSION-REPORT] terraform=' || true)"
+        has_ot="$(printf '%s' "$output" | grep -cF '[VERSION-REPORT] tofu=' || true)"
+        if [ "$has_tf" -eq 0 ] && [ "$has_ot" -eq 0 ]; then
+          echo "FAIL: No IaC engine version reported"
+          exit 1
+        fi
+
+  - name: IaC engine mutual exclusivity in version reports
+    command: bash
+    args:
+      - -lc
+      - |
+        output="$(entrypoint.sh 2>&1)"
+        has_tf="$(printf '%s' "$output" | grep -cF '[VERSION-REPORT] terraform=' || true)"
+        has_ot="$(printf '%s' "$output" | grep -cF '[VERSION-REPORT] tofu=' || true)"
+        if [ "$has_tf" -gt 0 ] && [ "$has_ot" -gt 0 ]; then
+          echo "FAIL: Both terraform and tofu version reported - must be mutually exclusive"
+          exit 1
+        fi
+
+  - name: Terragrunt version reported
+    command: bash
+    args:
+      - -lc
+      - entrypoint.sh 2>&1 | grep -qF '[VERSION-REPORT] terragrunt='
+
+fileExistenceTests:
+  - name: entrypoint.sh
+    path: /usr/bin/entrypoint.sh
+    shouldExist: true
+    permissions: -rwxr-xr-x
+
+  - name: format-hcl
+    path: /usr/bin/format-hcl
+    shouldExist: true
+    permissions: -rwxr-xr-x
+
+  - name: fmt.sh
+    path: /usr/bin/fmt.sh
+    shouldExist: true
+    permissions: -rwxr-xr-x
+
+  - name: terragrunt-fmt.sh
+    path: /usr/bin/terragrunt-fmt.sh
+    shouldExist: true
+    permissions: -rwxr-xr-x
+
+metadataTest:
+  cmd: [entrypoint.sh]
+  entrypoint: []
+  exposedPorts: []
+  workdir: /data
