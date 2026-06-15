@@ -1,0 +1,80 @@
+{
+  "projectName": "docker-terragrunt",
+  "projectOwner": "devops-infra",
+  "repoType": "github",
+  "repoHost": "https://github.com",
+  "files": [
+    "README.md"
+  ],
+  "imageSize": 100,
+  "commit": true,
+  "commitConvention": "gitmoji",
+    "badgeTemplate": "[![All Contributors](https://img.shields.io/github/all-contributors/<%= projectOwner %>/<%= projectName %>?color=ee8449&style=flat-square)](#contributors)",
+  "contributors": [
+    {
+      "login": "ChristophShyper",
+      "name": "Krzysztof Szyper",
+      "avatar_url": "https://avatars.githubusercontent.com/u/45788587?v=4",
+      "profile": "https://shyper.pro/",
+      "contributions": [
+        "code",
+        "maintenance"
+      ]
+    },
+    {
+      "login": "cytopia",
+      "name": "cytopia",
+      "avatar_url": "https://avatars.githubusercontent.com/u/12533999?v=4",
+      "profile": "https://www.everythingcli.org/",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "markodjukic",
+      "name": "Marko Djukic",
+      "avatar_url": "https://avatars.githubusercontent.com/u/12538173?v=4",
+      "profile": "https://github.com/markodjukic",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "clushie",
+      "name": "Phileas Lebada",
+      "avatar_url": "https://avatars.githubusercontent.com/u/47661139?v=4",
+      "profile": "https://contextflow.com/jobs/",
+      "contributions": [
+        "ideas"
+      ]
+    },
+    {
+      "login": "SmedbergM",
+      "name": "Matthew Smedberg",
+      "avatar_url": "https://avatars.githubusercontent.com/u/3883154?v=4",
+      "profile": "https://github.com/SmedbergM",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "dsoudakov",
+      "name": "Dmitri",
+      "avatar_url": "https://avatars.githubusercontent.com/u/14098629?v=4",
+      "profile": "https://github.com/dsoudakov",
+      "contributions": [
+        "code",
+        "bug"
+      ]
+    },
+    {
+      "login": "RafaelWO",
+      "name": "RafaelWO",
+      "avatar_url": "https://avatars.githubusercontent.com/u/38643099?v=4",
+      "profile": "https://github.com/RafaelWO",
+      "contributions": [
+        "code"
+      ]
+    }
+  ]
+}
