@@ -42,23 +42,31 @@ vars:
       else
         echo master
       fi
+  # --- Versions: single source of truth via scripts/resolve-versions.sh ---
   VERSION_OVERRIDE:
     sh: echo "${VERSION_OVERRIDE:-}"
+  _RESOLVED_VERSIONS:
+    sh: bash scripts/resolve-versions.sh
+  TF_VERSION:
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^TF_VERSION=//p'
+  OT_VERSION:
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^OT_VERSION=//p'
+  TG_VERSION:
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^TG_VERSION=//p'
+  GCP_VERSION:
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^GCP_VERSION=//p'
+  AZ_VERSION:
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^AZ_VERSION=//p'
+  TFLINT_VERSION:
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^TFLINT_VERSION=//p'
+  HCLEDIT_VERSION:
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^HCLEDIT_VERSION=//p'
+  SOPS_VERSION:
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^SOPS_VERSION=//p'
+  AWS_VERSION:
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^AWS_VERSION=//p'
   VERSION:
-    sh: |
-      override="{{.VERSION_OVERRIDE}}"
-      if [ -n "$override" ]; then
-        echo "$override"
-        exit 0
-      fi
-      tf="$(sed -nE 's/^ARG TF_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)"
-      ot="$(sed -nE 's/^ARG OT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)"
-      tg="$(sed -nE 's/^ARG TG_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)"
-      if [ -z "$tf" ] || [ -z "$ot" ] || [ -z "$tg" ]; then
-        echo "❌ ERROR: Unable to derive VERSION from Dockerfile ARG values" >&2
-        exit 1
-      fi
-      printf "tf-%s-ot-%s-tg-%s\n" "$tf" "$ot" "$tg"
+    sh: printf '%s\n' "{{._RESOLVED_VERSIONS}}" | sed -n 's/^VERSION_STRING=//p'
   VERSION_FULL:
     sh: echo "{{.VERSION}}"
   GIT_SHA:

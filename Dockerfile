@@ -198,18 +198,50 @@ RUN chmod +x \
     /usr/bin/fmt.sh \
     /usr/bin/terragrunt-fmt.sh \
     /usr/bin/entrypoint.sh; \
-  terraform version >/dev/null 2>&1 || true; \
-  tofu --version >/dev/null 2>&1 || true; \
-  terragrunt --version >/dev/null 2>&1; \
-  tflint --version >/dev/null 2>&1 || true; \
-  hcledit version >/dev/null 2>&1 || true; \
-  sops --version >/dev/null 2>&1 || true; \
-  aws --version >/dev/null 2>&1 || true; \
-  az --version >/dev/null 2>&1 || true; \
-  gcloud --version >/dev/null 2>&1 || true; \
   rm -rf /var/cache/*; \
   rm -rf /root/.cache/*; \
-  rm -rf /tmp/*
+  rm -rf /tmp/*; \
+  echo "=== Post-install verification ==="; \
+  verify_tool() { \
+    _vt_name="$1"; shift; \
+    if command -v "$_vt_name" >/dev/null 2>&1; then \
+      _vt_out="$("$@" 2>&1 | head -1)"; \
+      echo "  OK ${_vt_name}: ${_vt_out}"; \
+    else \
+      echo "  FAIL ${_vt_name}: NOT FOUND" >&2; \
+      return 1; \
+    fi; \
+  }; \
+  verify_absent() { \
+    _va_name="$1"; \
+    if command -v "$_va_name" >/dev/null 2>&1; then \
+      echo "  FAIL ${_va_name}: should NOT be installed but was found" >&2; \
+      return 1; \
+    else \
+      echo "  OK ${_va_name}: correctly absent"; \
+    fi; \
+  }; \
+  if [ "${TF}" = "yes" ]; then verify_tool terraform terraform version; \
+  else verify_absent terraform; fi; \
+  if [ "${OT}" = "yes" ]; then verify_tool tofu tofu --version; \
+  else verify_absent tofu; fi; \
+  verify_tool terragrunt terragrunt --version; \
+  if [ "${SLIM}" = "no" ]; then \
+    verify_tool tflint tflint --version; \
+    verify_tool hcledit hcledit version; \
+    verify_tool sops sops --version; \
+  else \
+    verify_absent tflint; \
+    verify_absent hcledit; \
+    verify_absent sops; \
+  fi; \
+  if [ "${AWS}" = "yes" ]; then verify_tool aws aws --version; \
+  else verify_absent aws; fi; \
+  if [ "${AZURE}" = "yes" ]; then verify_tool az az version --output table; \
+  else verify_absent az; fi; \
+  if [ "${GCP}" = "yes" ]; then verify_tool gcloud gcloud --version; \
+  else verify_absent gcloud; fi; \
+  echo "=== All post-install checks passed ==="
 
 WORKDIR /data
 CMD ["entrypoint.sh"]

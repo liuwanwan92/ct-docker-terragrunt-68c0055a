@@ -28,3 +28,24 @@ tasks:
     desc: Detailed help
     cmds:
       - task: scripts:help
+
+  # --- Validation and diagnostic ---
+  resolve-versions:
+    desc: Print all resolved tool versions from Dockerfile ARGs
+    cmds:
+      - bash scripts/resolve-versions.sh
+
+  preflight:
+    desc: Run pre-flight consistency check before build/push
+    cmds:
+      - bash scripts/preflight-check.sh
+
+  preflight:release:
+    desc: Run pre-flight check with git tag verification (for releases)
+    cmds:
+      - PREFLIGHT_CHECK_TAG=yes bash scripts/preflight-check.sh
+
+  validate-image:
+    desc: "Validate a built image (usage: task validate-image -- IMAGE FLAVOR TOOL)"
+    cmds:
+      - bash scripts/validate-image.sh {{.CLI_ARGS}}

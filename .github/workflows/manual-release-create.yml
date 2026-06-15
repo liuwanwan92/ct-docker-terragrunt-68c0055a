@@ -60,26 +60,48 @@ jobs:
         run: |
           VERSION="${{ github.event.inputs.version }}"
           if [ -z "$VERSION" ]; then
-            echo "❌ Version is required when build-and-push-only is false"
+            echo "Version is required when build-and-push-only is false"
             exit 1
           fi
           if [[ ! "$VERSION" =~ ^tf-[0-9]+\.[0-9]+\.[0-9]+-ot-[0-9]+\.[0-9]+\.[0-9]+-tg-[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "❌ Invalid version format. Use format: tf-1.2.3-ot-1.2.3-tg-1.2.3"
+            echo "Invalid version format. Use format: tf-1.2.3-ot-1.2.3-tg-1.2.3"
             exit 1
           fi
           if git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null; then
-            echo "❌ Version $VERSION already exists"
+            echo "Version $VERSION already exists"
             exit 1
           fi
-          echo "✅ Version format is valid: $VERSION"
+          echo "Version format is valid: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  preflight:
+    name: Pre-flight check
+    runs-on: ubuntu-24.04-arm
+    needs: [lint, prepare]
+    if: ${{ !inputs.build-and-push-only }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve versions
+        env:
+          VERSION_OVERRIDE: ${{ needs.prepare.outputs.version }}
+        run: bash scripts/resolve-versions.sh --github-env
+
+      - name: Pre-flight consistency check
+        env:
+          VERSION_OVERRIDE: ${{ needs.prepare.outputs.version }}
+        run: PREFLIGHT_CHECK_TAG=yes bash scripts/preflight-check.sh
 
   build-and-push:
     name: Build & push
     if: ${{ !inputs.build-and-push-only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    needs: [lint, prepare]
+    needs: [preflight]
     strategy:
       fail-fast: false
       matrix:
@@ -105,6 +127,11 @@ jobs:
           image: tonistiigi/binfmt:latest
           platforms: amd64,arm64
 
+      - name: Resolve versions
+        env:
+          VERSION_OVERRIDE: ${{ needs.prepare.outputs.version }}
+        run: bash scripts/resolve-versions.sh --github-env
+
       - name: Build and push
         env:
           BUILDX_NO_DEFAULT_ATTESTATIONS: 1
@@ -114,29 +141,6 @@ jobs:
           TERM: xterm-256color
         run: |
           VERSION="${{ needs.prepare.outputs.version }}"
-          TF_VERSION=$(printf "%s" "$VERSION" | sed -E \
-            's/^tf-([0-9]+\.[0-9]+\.[0-9]+)-ot-[0-9]+\.[0-9]+\.[0-9]+-tg-[0-9]+\.[0-9]+\.[0-9]+$/\1/')
-          OT_VERSION=$(printf "%s" "$VERSION" | sed -E \
-            's/^tf-[0-9]+\.[0-9]+\.[0-9]+-ot-([0-9]+\.[0-9]+\.[0-9]+)-tg-[0-9]+\.[0-9]+\.[0-9]+$/\1/')
-          TG_VERSION=$(printf "%s" "$VERSION" | sed -E \
-            's/^tf-[0-9]+\.[0-9]+\.[0-9]+-ot-[0-9]+\.[0-9]+\.[0-9]+-tg-([0-9]+\.[0-9]+\.[0-9]+)$/\1/')
-          TFLINT_VERSION=$(sed -nE 's/^ARG TFLINT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          HCLEDIT_VERSION=$(sed -nE 's/^ARG HCLEDIT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          SOPS_VERSION=$(sed -nE 's/^ARG SOPS_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          AWS_VERSION=$(sed -nE 's/^aws-cli~=([0-9]+\.[0-9]+)$/\1/p' alpine-packages-aws.txt | head -1)
-          GCP_VERSION=$(sed -nE 's/^ARG GCP_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          AZ_VERSION=$(sed -nE 's/^ARG AZ_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          {
-            echo "TF_VERSION=${TF_VERSION}"
-            echo "OT_VERSION=${OT_VERSION}"
-            echo "TG_VERSION=${TG_VERSION}"
-            echo "TFLINT_VERSION=${TFLINT_VERSION}"
-            echo "HCLEDIT_VERSION=${HCLEDIT_VERSION}"
-            echo "SOPS_VERSION=${SOPS_VERSION}"
-            echo "AWS_VERSION=${AWS_VERSION}"
-            echo "GCP_VERSION=${GCP_VERSION}"
-            echo "AZ_VERSION=${AZ_VERSION}"
-          } >> "$GITHUB_ENV"
           FLAVOR="${{ matrix.flavor }}"
           GHCR_IMAGE="ghcr.io/devops-infra/docker-terragrunt"
           DOCKER_IMAGE="devopsinfra/docker-terragrunt"
@@ -189,6 +193,24 @@ jobs:
         with:
           image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
           config: tests/ot.yml
+
+      - name: Diagnostic output on failure
+        if: failure()
+        run: |
+          echo "=== Expected versions ==="
+          VERSION_OVERRIDE="${{ needs.prepare.outputs.version }}" bash scripts/resolve-versions.sh
+          echo ""
+          echo "=== Tool versions in TF image ==="
+          docker run --rm --entrypoint="" \
+            "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            /bin/sh -c '
+              for cmd in terraform tofu terragrunt tflint hcledit sops aws az gcloud; do
+                if command -v "$cmd" >/dev/null 2>&1; then
+                  echo "$cmd: $("$cmd" --version 2>&1 | head -1)"
+                else
+                  echo "$cmd: NOT FOUND"
+                fi
+              done' || true
 
   build-and-push-only:
     name: Build & push only
@@ -215,10 +237,10 @@ jobs:
         run: |
           VERSION="$(task version:get)"
           if [[ ! "$VERSION" =~ ^tf-[0-9]+\.[0-9]+\.[0-9]+-ot-[0-9]+\.[0-9]+\.[0-9]+-tg-[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "❌ Invalid version format. Use format: tf-1.2.3-ot-1.2.3-tg-1.2.3"
+            echo "Invalid version format. Use format: tf-1.2.3-ot-1.2.3-tg-1.2.3"
             exit 1
           fi
-          echo "✅ Version format is valid: $VERSION"
+          echo "Version format is valid: $VERSION"
 
       - name: Install Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -229,6 +251,9 @@ jobs:
           image: tonistiigi/binfmt:latest
           platforms: amd64,arm64
 
+      - name: Resolve versions
+        run: bash scripts/resolve-versions.sh --github-env
+
       - name: Build and push
         env:
           BUILDX_NO_DEFAULT_ATTESTATIONS: 1
@@ -238,29 +263,6 @@ jobs:
           TERM: xterm-256color
         run: |
           VERSION="$(task version:get)"
-          TF_VERSION=$(printf "%s" "$VERSION" | sed -E \
-            's/^tf-([0-9]+\.[0-9]+\.[0-9]+)-ot-[0-9]+\.[0-9]+\.[0-9]+-tg-[0-9]+\.[0-9]+\.[0-9]+$/\1/')
-          OT_VERSION=$(printf "%s" "$VERSION" | sed -E \
-            's/^tf-[0-9]+\.[0-9]+\.[0-9]+-ot-([0-9]+\.[0-9]+\.[0-9]+)-tg-[0-9]+\.[0-9]+\.[0-9]+$/\1/')
-          TG_VERSION=$(printf "%s" "$VERSION" | sed -E \
-            's/^tf-[0-9]+\.[0-9]+\.[0-9]+-ot-[0-9]+\.[0-9]+\.[0-9]+-tg-([0-9]+\.[0-9]+\.[0-9]+)$/\1/')
-          TFLINT_VERSION=$(sed -nE 's/^ARG TFLINT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          HCLEDIT_VERSION=$(sed -nE 's/^ARG HCLEDIT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          SOPS_VERSION=$(sed -nE 's/^ARG SOPS_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          AWS_VERSION=$(sed -nE 's/^aws-cli~=([0-9]+\.[0-9]+)$/\1/p' alpine-packages-aws.txt | head -1)
-          GCP_VERSION=$(sed -nE 's/^ARG GCP_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          AZ_VERSION=$(sed -nE 's/^ARG AZ_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1)
-          {
-            echo "TF_VERSION=${TF_VERSION}"
-            echo "OT_VERSION=${OT_VERSION}"
-            echo "TG_VERSION=${TG_VERSION}"
-            echo "TFLINT_VERSION=${TFLINT_VERSION}"
-            echo "HCLEDIT_VERSION=${HCLEDIT_VERSION}"
-            echo "SOPS_VERSION=${SOPS_VERSION}"
-            echo "AWS_VERSION=${AWS_VERSION}"
-            echo "GCP_VERSION=${GCP_VERSION}"
-            echo "AZ_VERSION=${AZ_VERSION}"
-          } >> "$GITHUB_ENV"
           FLAVOR="${{ matrix.flavor }}"
           GHCR_IMAGE="ghcr.io/devops-infra/docker-terragrunt"
           DOCKER_IMAGE="devopsinfra/docker-terragrunt"
@@ -313,6 +315,24 @@ jobs:
         with:
           image: devopsinfra/docker-terragrunt:${{ matrix.flavor }}-ot-${{ env.OT_VERSION }}-tg-${{ env.TG_VERSION }}
           config: tests/ot.yml
+
+      - name: Diagnostic output on failure
+        if: failure()
+        run: |
+          echo "=== Expected versions ==="
+          bash scripts/resolve-versions.sh
+          echo ""
+          echo "=== Tool versions in TF image ==="
+          docker run --rm --entrypoint="" \
+            "devopsinfra/docker-terragrunt:${{ matrix.flavor }}-tf-${{ env.TF_VERSION }}-tg-${{ env.TG_VERSION }}" \
+            /bin/sh -c '
+              for cmd in terraform tofu terragrunt tflint hcledit sops aws az gcloud; do
+                if command -v "$cmd" >/dev/null 2>&1; then
+                  echo "$cmd: $("$cmd" --version 2>&1 | head -1)"
+                else
+                  echo "$cmd: NOT FOUND"
+                fi
+              done' || true
 
   release:
     name: Release

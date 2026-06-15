@@ -6,20 +6,48 @@ commandTests:
     args: [/etc/os-release]
     expectedOutput: [VERSION_ID=3\.23]
 
-  - name: Slim tools smoke tests
+  # --- Slim tool smoke tests (individual) ---
+  - name: "Tool: curl"
     command: bash
-    args:
-      - -lc
-      - |
-        curl --version >/dev/null
-        git --version >/dev/null
-        jq --version >/dev/null
-        vim --version >/dev/null
-        wget --version >/dev/null
-        unzip -v >/dev/null
-        format-hcl -help >/dev/null
-        terragrunt --version >/dev/null
+    args: [-lc, "curl --version 2>&1 | head -1"]
+    expectedOutput: ["curl [0-9]"]
 
+  - name: "Tool: git"
+    command: bash
+    args: [-lc, "git --version 2>&1 | head -1"]
+    expectedOutput: ["git version"]
+
+  - name: "Tool: jq"
+    command: bash
+    args: [-lc, "jq --version 2>&1 | head -1"]
+    expectedOutput: ["jq-"]
+
+  - name: "Tool: vim"
+    command: bash
+    args: [-lc, "vim --version 2>&1 | head -1"]
+    expectedOutput: ["VIM"]
+
+  - name: "Tool: wget"
+    command: bash
+    args: [-lc, "wget --version 2>&1 | head -1"]
+    expectedOutput: ["wget"]
+
+  - name: "Tool: unzip"
+    command: bash
+    args: [-lc, "unzip -v 2>&1 | head -1"]
+    expectedOutput: ["UnZip"]
+
+  - name: "Tool: format-hcl"
+    command: bash
+    args: [-lc, "format-hcl -help 2>&1 | head -1"]
+    expectedOutput: ["Usage"]
+
+  - name: "Tool: terragrunt"
+    command: bash
+    args: [-lc, "terragrunt --version 2>&1 | head -1"]
+    expectedOutput: ["terragrunt version"]
+
+  # --- Negative tests: cloud CLIs must be absent ---
   - name: Cloud CLIs not installed
     command: bash
     args:
@@ -29,6 +57,7 @@ commandTests:
           ! command -v "$bin" >/dev/null 2>&1 || exit 1
         done
 
+  # --- Negative tests: non-slim tools must be absent ---
   - name: Non-slim tools not installed
     command: bash
     args:
@@ -38,6 +67,7 @@ commandTests:
           ! command -v "$bin" >/dev/null 2>&1 || exit 1
         done
 
+  # --- Cache cleanup ---
   - name: Temporary and APK cache cleaned
     command: bash
     args:

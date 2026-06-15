@@ -3,61 +3,22 @@ version: '3'
 silent: true
 
 vars:
-  TF_VERSION_FROM_TAG:
-    sh: printf "%s" "{{.VERSION}}" | sed -E 's/^tf-([0-9]+\.[0-9]+\.[0-9]+)-ot-([0-9]+\.[0-9]+\.[0-9]+)-tg-([0-9]+\.[0-9]+\.[0-9]+)$/\1/'
-  OT_VERSION_FROM_TAG:
-    sh: printf "%s" "{{.VERSION}}" | sed -E 's/^tf-([0-9]+\.[0-9]+\.[0-9]+)-ot-([0-9]+\.[0-9]+\.[0-9]+)-tg-([0-9]+\.[0-9]+\.[0-9]+)$/\2/'
-  TG_VERSION_FROM_TAG:
-    sh: printf "%s" "{{.VERSION}}" | sed -E 's/^tf-([0-9]+\.[0-9]+\.[0-9]+)-ot-([0-9]+\.[0-9]+\.[0-9]+)-tg-([0-9]+\.[0-9]+\.[0-9]+)$/\3/'
-  AWS_VERSION:
-    sh: sed -nE 's/^aws-cli~=([0-9]+\.[0-9]+)$/\1/p' alpine-packages-aws.txt | head -1
-  GCP_VERSION:
-    sh: sed -nE 's/^ARG GCP_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
-  AZ_VERSION:
-    sh: sed -nE 's/^ARG AZ_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
-  TF_VERSION:
-    sh: sed -nE 's/^ARG TF_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
-  OT_VERSION:
-    sh: sed -nE 's/^ARG OT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
-  TG_VERSION:
-    sh: sed -nE 's/^ARG TG_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
-  TFLINT_VERSION:
-    sh: sed -nE 's/^ARG TFLINT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
-  HCLEDIT_VERSION:
-    sh: sed -nE 's/^ARG HCLEDIT_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
-  SOPS_VERSION:
-    sh: sed -nE 's/^ARG SOPS_VERSION=([0-9.]+)$/\1/p' Dockerfile | head -1
+  # --- Versions inherited from Taskfile.variables.yml via resolve-versions.sh ---
+  # Only vars not already defined there are below.
   GITHUB_REF:
     sh: echo "${GITHUB_REF:-refs/heads/null}"
   GITHUB_SHA:
     sh: echo "${GITHUB_SHA:-aabbccddeeff}"
   VERSION_PREFIX:
     sh: echo "${VERSION_PREFIX:-}"
-  VERSION_OVERRIDE:
-    sh: echo "${VERSION_OVERRIDE:-}"
   GITHUB_SHORT_SHA:
     sh: printf "%s" "{{.GITHUB_SHA}}" | cut -c1-7
   EFFECTIVE_TF_VERSION:
-    sh: |
-      if [ -n "${VERSION_OVERRIDE:-}" ]; then
-        printf "%s" "{{.TF_VERSION_FROM_TAG}}"
-      else
-        printf "%s" "{{.TF_VERSION}}"
-      fi
+    sh: printf '%s' "{{.TF_VERSION}}"
   EFFECTIVE_OT_VERSION:
-    sh: |
-      if [ -n "${VERSION_OVERRIDE:-}" ]; then
-        printf "%s" "{{.OT_VERSION_FROM_TAG}}"
-      else
-        printf "%s" "{{.OT_VERSION}}"
-      fi
+    sh: printf '%s' "{{.OT_VERSION}}"
   EFFECTIVE_TG_VERSION:
-    sh: |
-      if [ -n "${VERSION_OVERRIDE:-}" ]; then
-        printf "%s" "{{.TG_VERSION_FROM_TAG}}"
-      else
-        printf "%s" "{{.TG_VERSION}}"
-      fi
+    sh: printf '%s' "{{.TG_VERSION}}"
   TF_TG_VERSION: tf-{{.EFFECTIVE_TF_VERSION}}-tg-{{.EFFECTIVE_TG_VERSION}}
   OT_TG_VERSION: ot-{{.EFFECTIVE_OT_VERSION}}-tg-{{.EFFECTIVE_TG_VERSION}}
   FULL_VERSION: tf-{{.EFFECTIVE_TF_VERSION}}-ot-{{.EFFECTIVE_OT_VERSION}}-tg-{{.EFFECTIVE_TG_VERSION}}
@@ -120,6 +81,16 @@ tasks:
     desc: Log into all registries
     cmds:
       - task: docker:login
+
+  terragrunt:preflight:
+    desc: Run pre-flight consistency check before build/push
+    cmds:
+      - bash scripts/preflight-check.sh
+
+  terragrunt:preflight:release:
+    desc: Run pre-flight check with tag existence verification
+    cmds:
+      - PREFLIGHT_CHECK_TAG=yes bash scripts/preflight-check.sh
 
   dependency:update:
     desc: Check TF, OT, TG, cloud CLIs and helper binary versions
@@ -250,6 +221,8 @@ tasks:
     desc: Internal helper to build one flavor/tool variant
     requires:
       vars: [FLAVOR, TOOL]
+    deps:
+      - task: terragrunt:preflight
     cmds:
       - |
         set -eu

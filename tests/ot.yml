@@ -3,15 +3,23 @@ schemaVersion: 2.0.0
 commandTests:
   - name: OpenTofu
     command: bash
+    envVars:
+      - key: EXPECTED_OT_VERSION
+        value: ${OT_VERSION}
     args:
       - -lc
-      - tofu --version | grep -Eq "^OpenTofu v${OT_VERSION}"
+      - tofu --version 2>&1 | head -1
+    expectedOutput: ["OpenTofu v${OT_VERSION}"]
 
   - name: Terragrunt
     command: bash
+    envVars:
+      - key: EXPECTED_TG_VERSION
+        value: ${TG_VERSION}
     args:
       - -lc
-      - terragrunt --version | grep -Eq "^terragrunt version v${TG_VERSION}"
+      - terragrunt --version 2>&1 | head -1
+    expectedOutput: ["terragrunt version v${TG_VERSION}"]
 
   - name: Terraform not installed
     command: bash
